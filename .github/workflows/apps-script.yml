@@ -1,0 +1,97 @@
+# ส่งโค้ดเข้า Google Apps Script อัตโนมัติ (clasp) — รูปแบบเดียวกับ kengamp2555/apps-script
+# - push เข้า main แล้วมีไฟล์ใน app/ (หรือ workflow นี้) เปลี่ยน → push โค้ด + อัปเดต Deployment เดิม (ลิงก์ไม่เปลี่ยน)
+# - ครั้งแรก (มีไฟล์ app/NEW_DEPLOYMENT และยังไม่มี app/DEPLOYMENT_ID) → สร้าง Deployment แรก แล้ว commit DEPLOYMENT_ID กลับเข้า repo
+# - กด Run workflow เอง: action=pull ดึงโค้ดปัจจุบันจาก Apps Script มาเก็บใน repo · action=deploy ส่งขึ้นใหม่
+# กุญแจ Google อยู่ใน secret CLASPRC_JSON เท่านั้น
+name: Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/apps-script.yml']
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'pull = ดึงจาก Apps Script มาเก็บ · deploy = ส่งขึ้น Apps Script'
+        type: choice
+        options: [pull, deploy]
+        default: deploy
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apps-script
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install clasp
+        run: npm install -g @google/clasp@3
+
+      - name: Google credentials
+        env:
+          CLASPRC: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC" ]; then echo "::error::ยังไม่ได้ใส่ secret CLASPRC_JSON"; exit 1; fi
+          printf '%s' "$CLASPRC" > ~/.clasprc.json
+          chmod 600 ~/.clasprc.json
+
+      - name: Pull from Apps Script
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'pull'
+        run: |
+          set -euo pipefail
+          cd app
+          clasp pull
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "apps-script-bot"
+          git config user.email "apps-script-bot@users.noreply.github.com"
+          git add -A app
+          if git diff --cached --quiet; then echo "ไม่มีอะไรเปลี่ยน"; exit 0; fi
+          git commit -m "pull จาก Apps Script"
+          git push
+
+      - name: Push and deploy
+        if: github.event_name == 'push' || inputs.action == 'deploy'
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          D=app
+          [ "$GITHUB_EVENT_NAME" = "push" ] || MSG="deploy เอง"
+          DESC="$(printf '%s' "${MSG:-update}" | head -1 | cut -c1-90)"
+          # กันลบโปรเจกต์: push ทับทั้งโปรเจกต์ จึงต้องมีโค้ดครบ (appsscript.json + ไฟล์ .gs)
+          if [ ! -f "$D/appsscript.json" ] || ! ls "$D"/*.gs >/dev/null 2>&1; then
+            echo "::error::app/ ไม่มี appsscript.json หรือไฟล์ .gs – ไม่ push"; exit 1
+          fi
+          echo "== push"
+          (cd "$D" && clasp push -f)
+          DEP="$(tr -d ' \r\n' < "$D/DEPLOYMENT_ID" 2>/dev/null || true)"
+          if [ -n "$DEP" ]; then
+            echo "== update deployment"
+            (cd "$D" && clasp update-deployment "$DEP" -d "$DESC")
+          elif [ -f "$D/NEW_DEPLOYMENT" ]; then
+            # โปรเจกต์ใหม่: สร้าง Deployment แรก แล้วเก็บ ID ไว้ใน repo
+            echo "== create deployment"
+            OUT="$(cd "$D" && clasp create-deployment -d "$DESC" 2>&1)"; echo "$OUT"
+            DEP="$(printf '%s' "$OUT" | grep -o 'AKfy[A-Za-z0-9_-]*' | head -1)"
+            if [ -z "$DEP" ]; then echo "::error::สร้าง Deployment ไม่สำเร็จ"; exit 1; fi
+            printf '%s\n' "$DEP" > "$D/DEPLOYMENT_ID"; rm -f "$D/NEW_DEPLOYMENT"
+            git config user.name "apps-script-bot"; git config user.email "apps-script-bot@users.noreply.github.com"
+            git add -A "$D"; git commit -m "บันทึก Deployment ID"; git push
+          fi
+          if [ -n "$DEP" ]; then
+            URL="https://script.google.com/macros/s/$DEP/exec"
+            echo "Web App: $URL"
+            echo "### 🎮 Web App: $URL" >> "$GITHUB_STEP_SUMMARY"
+          fi
