@@ -6,69 +6,108 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#0d1026; --panel:#1b1f45; --ink:#f3f1ff; --muted:#a9a6d6; --accent:#ffcf4a; --good:#5be38b; --bad:#ff5d6c; }
+  :root { --bg:#0d1026; --panel:#1b1f45; --ink:#f3f1ff; --muted:#a9a6d6; --accent:#ffcf4a; --good:#5be38b; --bad:#ff5d6c; --k:36px; }
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--ink);
     font-family:'Kanit', 'Sarabun', 'Leelawadee UI', 'Tahoma', sans-serif; overflow:hidden; }
   #app { display:flex; flex-direction:column; height:100%; max-width:1100px; margin:0 auto; }
-  #hud { display:flex; gap:14px; align-items:center; padding:8px 12px; font-size:18px; flex-wrap:wrap; }
+  #hud { display:flex; gap:12px; align-items:center; padding:6px 12px; font-size:17px; flex-wrap:wrap; }
   #hud .stat b { color:var(--accent); font-weight:600; }
-  #hearts { font-size:22px; letter-spacing:2px; }
+  #stageTag { background:#3a2f7a; border-radius:8px; padding:0 10px; color:#fff; }
+  #stageTag:empty { display:none; }
+  #hearts { font-size:20px; letter-spacing:2px; }
   #hud .sp { flex:1; }
   #hud button { background:var(--panel); color:var(--ink); border:1px solid #3a3f7a; border-radius:8px;
     font:inherit; font-size:16px; padding:2px 10px; cursor:pointer; }
-  #speedbar { width:120px; height:10px; background:#2a2f63; border-radius:6px; overflow:hidden; display:inline-block; vertical-align:middle; }
+  #speedbar { width:100px; height:10px; background:#2a2f63; border-radius:6px; overflow:hidden; display:inline-block; vertical-align:middle; }
   #speedfill { display:block; height:100%; width:30%; background:linear-gradient(90deg,#ffb347,#5be38b); transition:width .2s; }
-  #stage { position:relative; flex:1; min-height:240px; }
+
+  /* ---- คีย์บอร์ดเสมือน ---- */
+  #kbWrap { padding:2px 8px 4px; user-select:none; }
+  #kbWrap.hide { display:none; }
+  #kb { display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .kr { display:flex; gap:3px; }
+  .k { --fc:#6a6fb8; width:var(--k); height:calc(var(--k) * .8); border-radius:6px; background:#20245a; border:1px solid #363b78;
+    border-bottom:3px solid var(--fc); display:flex; align-items:center; justify-content:center; position:relative;
+    font-size:calc(var(--k) * .42); line-height:1; color:#dcdaf7; transition:transform .08s, background .08s; }
+  .k small { position:absolute; right:3px; top:2px; font-size:calc(var(--k) * .24); color:#8f8cc0; }
+  .k.wide { color:#8f8cc0; font-size:calc(var(--k) * .3); }
+  .k.home { box-shadow:inset 0 0 0 2px var(--fc); }
+  .k.bump::after { content:''; position:absolute; bottom:3px; left:35%; width:30%; height:2px; background:#c9c6ff; border-radius:2px; }
+  .k.next { background:var(--fc); color:#14163a; transform:translateY(-2px); box-shadow:0 0 14px var(--fc); animation:pulse .7s infinite alternate; }
+  .k.next small { color:#14163a; }
+  .k.glow { background:color-mix(in srgb, var(--fc) 55%, #20245a); color:#14163a; }
+  .k.press { transform:translateY(2px); filter:brightness(1.6); }
+  @keyframes pulse { to { box-shadow:0 0 4px var(--fc); } }
+  #fingerHint { text-align:center; font-size:15px; color:var(--muted); min-height:20px; margin-top:2px; }
+  #fingerHint b { color:var(--accent); }
+
+  #stage { position:relative; flex:1; min-height:200px; }
   canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
-  #typebar { padding:10px 12px 14px; display:flex; gap:10px; align-items:center; }
-  #typed { flex:1; font:inherit; font-size:28px; padding:8px 14px; border-radius:12px; border:3px solid #3a3f7a;
+  #typebar { padding:8px 12px 12px; display:flex; gap:10px; align-items:center; }
+  #typed { flex:1; font:inherit; font-size:26px; padding:6px 14px; border-radius:12px; border:3px solid #3a3f7a;
     background:#11143a; color:var(--ink); outline:none; text-align:center; }
   #typed.ok { border-color:var(--good); }
   #typed.bad { border-color:var(--bad); animation:shake .25s; }
   @keyframes shake { 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
-  .overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(8,9,25,.78); z-index:5; padding:12px; }
+  #toast { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); background:#ff5d6c; color:#fff; padding:6px 14px;
+    border-radius:10px; font-size:16px; z-index:6; opacity:0; transition:opacity .2s; pointer-events:none; text-align:center; max-width:94%; }
+  #toast.on { opacity:1; }
+  .overlay { position:absolute; inset:0; display:flex; align-items:flex-start; justify-content:center; background:rgba(8,9,25,.78); z-index:5; padding:10px; overflow:auto; }
   .overlay.hide { display:none; }
-  .card { background:var(--panel); border:2px solid #3a3f7a; border-radius:18px; padding:18px 22px; max-width:520px; width:100%;
-    box-shadow:0 10px 40px rgba(0,0,0,.5); text-align:center; max-height:100%; overflow:auto; }
-  .card h1 { margin:0 0 4px; font-size:32px; color:var(--accent); }
-  .card h2 { margin:0 0 8px; font-size:26px; }
+  .card { background:var(--panel); border:2px solid #3a3f7a; border-radius:18px; padding:14px 20px; max-width:560px; width:100%;
+    box-shadow:0 10px 40px rgba(0,0,0,.5); text-align:center; margin:auto; }
+  .card h1 { margin:0 0 4px; font-size:30px; color:var(--accent); }
+  .card h2 { margin:0 0 6px; font-size:25px; }
   .card p { margin:4px 0; color:var(--muted); }
-  .row { margin:12px 0; }
-  .row .lbl { display:block; color:var(--muted); margin-bottom:6px; }
+  .row { margin:10px 0; }
+  .row .lbl { display:block; color:var(--muted); margin-bottom:4px; }
   .seg { display:inline-flex; border-radius:12px; overflow:hidden; border:2px solid #3a3f7a; }
-  .seg button { font:inherit; font-size:18px; background:transparent; color:var(--ink); border:0; padding:6px 16px; cursor:pointer; }
+  .seg button { font:inherit; font-size:17px; background:transparent; color:var(--ink); border:0; padding:5px 14px; cursor:pointer; }
   .seg button.on { background:var(--accent); color:#1b1f45; font-weight:600; }
-  .big { font:inherit; font-size:22px; font-weight:600; background:var(--good); color:#0d1026; border:0; border-radius:14px;
-    padding:10px 34px; margin-top:10px; cursor:pointer; }
+  .big { font:inherit; font-size:21px; font-weight:600; background:var(--good); color:#0d1026; border:0; border-radius:14px;
+    padding:8px 30px; margin-top:8px; cursor:pointer; }
+  .btns { display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .big.alt { background:#3a3f7a; color:#fff; }
   .big:hover { filter:brightness(1.08); }
   .small { font-size:14px; color:var(--muted); }
-  .stats { display:grid; grid-template-columns:1fr 1fr; gap:6px 14px; text-align:left; margin:10px auto; max-width:320px; font-size:18px; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:4px 14px; text-align:left; margin:8px auto; max-width:320px; font-size:17px; }
   .stats b { color:var(--accent); }
   .newbest { color:var(--good); font-weight:600; }
+  .stageBox { background:#14173d; border:1px solid #3a3f7a; border-radius:12px; padding:8px 12px; text-align:left; }
+  .stageBox b { color:var(--accent); }
+  .fingers { display:grid; grid-template-columns:1fr 1fr; gap:4px 16px; text-align:left; margin:8px 0; font-size:16px; }
+  .fingers span i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:middle; }
 </style>
 </head>
 <body>
 <div id="app">
   <div id="hud">
-    <span class="stat">ระยะทาง <b id="dist">0</b> ม.</span>
+    <span id="stageTag"></span>
+    <span class="stat"><span id="distLbl">ระยะทาง</span> <b id="dist">0</b> ม.</span>
     <span class="stat">ความเร็ว <span id="speedbar"><span id="speedfill"></span></span> <b id="spd">0</b> กม./ชม.</span>
     <span class="stat">คอมโบ <b id="combo">0</b></span>
     <span id="hearts">❤️❤️❤️</span>
     <span class="sp"></span>
+    <button id="kbBtn" title="แสดง/ซ่อนคีย์บอร์ด">⌨️</button>
     <button id="soundBtn" title="เสียง">🔊</button>
     <button id="pauseBtn" title="หยุดชั่วคราว (Esc)">⏸</button>
   </div>
+  <div id="kbWrap"><div id="kb"></div><div id="fingerHint"></div></div>
   <div id="stage">
     <canvas id="cv"></canvas>
+    <div id="toast"></div>
 
     <div id="menu" class="overlay">
       <div class="card">
         <h1>🔑 วิ่งหนีผีกุญแจ</h1>
-        <p>พิมพ์ตัวหนังสือที่ตกลงมาให้ทันก่อนถึงพื้น<br>พิมพ์ทัน = วิ่งเร็วขึ้น · ไม่ทัน = วิ่งช้าลง · ตกพื้นครบ 3 ครั้ง ผีกุญแจจับได้!</p>
+        <p>พิมพ์ตัวหนังสือที่ตกลงมาให้ทันก่อนถึงพื้น · พิมพ์ทัน = วิ่งเร็วขึ้น · ไม่ทัน = วิ่งช้าลง · ตกพื้นครบ 3 ครั้ง ผีกุญแจจับได้!</p>
         <div class="row"><span class="lbl">ภาษา</span>
           <div class="seg" data-key="lang"><button data-v="th">ภาษาไทย</button><button data-v="en">English</button></div></div>
-        <div class="row"><span class="lbl">ฝึกพิมพ์</span>
+        <div class="row"><span class="lbl">โหมด</span>
+          <div class="seg" data-key="play"><button data-v="stage">ผจญภัยตามด่าน</button><button data-v="endless">วิ่งไม่จำกัด</button></div></div>
+        <div class="row" id="stageRow"><div class="stageBox" id="stageBox"></div></div>
+        <div class="row" id="modeRow"><span class="lbl">ฝึกพิมพ์</span>
           <div class="seg" data-key="mode"><button data-v="char">ทีละตัวอักษร</button><button data-v="word">เป็นคำ</button></div></div>
         <div class="row"><span class="lbl">ระดับ</span>
           <div class="seg" data-key="level"><button data-v="easy">ง่าย</button><button data-v="normal">ปกติ</button></div>
@@ -80,26 +119,40 @@
       </div>
     </div>
 
+    <div id="introOv" class="overlay hide">
+      <div class="card">
+        <h2 id="introTitle"></h2>
+        <p>วางนิ้วบน <b>แถวเหย้า</b> (ปุ่มที่มีกรอบสีบนคีย์บอร์ดด้านบน)</p>
+        <div class="fingers" id="fingerList"></div>
+        <p>ปุ่ม <b id="bumpKeys"></b> มีขีดนูน คลำหาได้โดยไม่ต้องมอง · นิ้วโป้งพักไว้ที่ Spacebar</p>
+        <p>ปุ่มที่ต้องกดจะ <b style="color:var(--accent)">สว่างขึ้น</b> สีของปุ่มบอกว่าใช้นิ้วไหน</p>
+        <p class="small" id="introPlan"></p>
+        <button class="big" id="introGo">พร้อมแล้ว เริ่มวิ่ง!</button>
+        <p class="small">หรือกด Enter</p>
+      </div>
+    </div>
+
     <div id="pauseOv" class="overlay hide">
       <div class="card"><h2>⏸ หยุดชั่วคราว</h2><p>ผีกุญแจก็หยุดรอด้วย…</p>
-        <button class="big" id="resumeBtn">วิ่งต่อ</button><br>
-        <button class="big" id="quitBtn" style="background:#3a3f7a;color:#fff">กลับเมนู</button></div>
+        <div class="btns"><button class="big" id="resumeBtn">วิ่งต่อ</button>
+        <button class="big alt" id="quitBtn">กลับเมนู</button></div></div>
     </div>
 
     <div id="overOv" class="overlay hide">
       <div class="card">
-        <h2>🔑 ผีกุญแจจับได้แล้ว!</h2>
+        <h2 id="overTitle">🔑 ผีกุญแจจับได้แล้ว!</h2>
         <div class="stats">
           <span>ระยะทาง</span><b id="oDist"></b>
           <span>พิมพ์ทัน</span><b id="oHits"></b>
           <span>คอมโบสูงสุด</span><b id="oCombo"></b>
           <span>ความแม่นยำ</span><b id="oAcc"></b>
           <span>เวลาวิ่ง</span><b id="oTime"></b>
-          <span>สถิติสูงสุด</span><b id="oBest"></b>
+          <span id="oBestLbl">สถิติสูงสุด</span><b id="oBest"></b>
         </div>
         <p id="oNew" class="newbest"></p>
-        <button class="big" id="againBtn">วิ่งอีกรอบ</button><br>
-        <button class="big" id="menuBtn" style="background:#3a3f7a;color:#fff">เปลี่ยนภาษา/ระดับ</button>
+        <div class="btns"><button class="big" id="bossAgainBtn">⚔️ สู้หัวหน้าอีกครั้ง</button>
+        <button class="big" id="againBtn">วิ่งอีกรอบ</button>
+        <button class="big alt" id="menuBtn">กลับเมนู</button></div>
       </div>
     </div>
   </div>
@@ -112,8 +165,8 @@
 (function () {
   'use strict';
 
-  // ---------- คลังคำ ----------
-  var TH_CHAR_EASY = 'ฟหกดสวงเทนรยบลพะาีัืิ่้ไำๆภถุึคตจขช'.split('').filter(function (c) { return /[ก-ฮ]/.test(c); });
+  // ---------- คลังคำ (โหมดวิ่งไม่จำกัด) ----------
+  var TH_CHAR_EASY = 'ฟหกดสวงทนรยบลพภถคตจขช'.split('');
   var TH_CHAR_ALL = 'กขคฆงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรลวศษสหฬอฮ'.split('');
   var EN_CHAR_EASY = 'asdfghjkl'.split('');
   var EN_CHAR_ALL = 'abcdefghijklmnopqrstuvwxyz'.split('');
@@ -134,8 +187,7 @@
     'yellow purple turtle rabbit dragon castle bridge planet escape spooky shadow typing keyboard ' +
     'elephant computer dinosaur mountain sunshine treasure adventure butterfly chocolate').split(' ');
 
-  // ---------- ระดับ ----------
-  // fall = สัดส่วนความสูงที่ตกต่อวินาที (เริ่ม, เพิ่มต่อวินาที, สูงสุด) · spawn = วินาทีต่อคำ (เริ่ม, ลดต่อวินาที, ต่ำสุด)
+  // โหมดวิ่งไม่จำกัด: fall = สัดส่วนความสูงที่ตกต่อวินาที (เริ่ม, เพิ่มต่อวินาที, สูงสุด) · spawn = วินาทีต่อคำ (เริ่ม, ลดต่อวินาที, ต่ำสุด)
   var LEVELS = {
     easy:   { fall: [0.085, 0.0007, 0.165], spawn: [3.0, 0.008, 1.7], maxOn: 5,
               hint: 'ตกช้า วิ่งไปสักพักค่อย ๆ เร็วขึ้น แต่ไม่เกินระดับปานกลาง' },
@@ -143,28 +195,133 @@
               hint: 'ตกความเร็วปกติ แล้วเร็วขึ้นเรื่อย ๆ ไม่มีที่สิ้นสุด' }
   };
 
+  // ---------- ด่าน ----------
+  // parts: ช่วงระยะทางก่อนเจอหัวหน้า · seq = ตกตามลำดับ · rand = สุ่มจากตัวอักษรที่กำหนด n=[สั้นสุด,ยาวสุด]
+  var STAGES = [{
+    id: 1, name: 'แถวเหย้า · วางนิ้ว', bossName: 'แม่กุญแจผี', bossAt: 500,
+    parts: [
+      { until: 150, kind: 'seq',  en: ['asdf', 'jkl;'], th: ['ฟหกด', '่าสว'] },
+      { until: 300, kind: 'rand', n: [1, 1], en: 'asdfjkl;', th: 'ฟหกด่าสว' },
+      { until: 500, kind: 'rand', n: [1, 3], en: 'asdfghjkl;', th: 'ฟหกดเ้่าสว' }
+    ],
+    boss: { kind: 'rand', n: [1, 2], en: 'asdfghjkl;', th: 'ฟหกดเ้่าสว', hp: { easy: 15, normal: 20 }, power: 2 },
+    fall: { easy: 0.075, normal: 0.095 }, ramp: 0.3,
+    spawn: { easy: [3.0, 2.2, 1.7], normal: [2.5, 1.8, 1.3] }, // [ตามลำดับ, สุ่ม, ตอนสู้หัวหน้า]
+    maxOn: { easy: 4, normal: 5 }
+  }];
+
+  // ---------- คีย์บอร์ด (Kedmanee / QWERTY) ----------
+  var FINGER_NAME = ['นิ้วก้อยซ้าย', 'นิ้วนางซ้าย', 'นิ้วกลางซ้าย', 'นิ้วชี้ซ้าย', 'นิ้วชี้ขวา', 'นิ้วกลางขวา', 'นิ้วนางขวา', 'นิ้วก้อยขวา'];
+  var FINGER_COLOR = ['#ff7eb6', '#ffb347', '#ffe066', '#7ee081', '#5ec8f0', '#ffe066', '#ffb347', '#ff7eb6'];
+  function codesOf(s, extra) { return s.split('').map(function (c) { return /\d/.test(c) ? 'Digit' + c : 'Key' + c.toUpperCase(); }).concat(extra); }
+  var KB_ROWS = [
+    { off: 0.5,  codes: codesOf('1234567890', ['Minus', 'Equal']), fin: [0,1,2,3,3,4,4,5,6,7,7,7],
+      en: '1234567890-=', th: 'ๅ/-ภถุึคตจขช', ths: '+๑๒๓๔ู฿๕๖๗๘๙' },
+    { off: 1.0,  codes: codesOf('qwertyuiop', ['BracketLeft', 'BracketRight', 'Backslash']), fin: [0,1,2,3,3,4,4,5,6,7,7,7,7],
+      en: 'qwertyuiop[]\\', th: 'ๆไำพะัีรนยบลฃ', ths: '๐"ฎฑธํ๊ณฯญฐ,ฅ' },
+    { off: 1.25, codes: codesOf('asdfghjkl', ['Semicolon', 'Quote']), fin: [0,1,2,3,3,4,4,5,6,7,7],
+      en: 'asdfghjkl;\'', th: 'ฟหกดเ้่าสวง', ths: 'ฤฆฏโฌ็๋ษศซ.' },
+    { off: 0,    codes: codesOf('zxcvbnm', ['Comma', 'Period', 'Slash']), fin: [0,1,2,3,3,4,4,5,6,7],
+      en: 'zxcvbnm,./', th: 'ผปแอิืทมใฝ', ths: '()ฉฮฺ์?ฒฬฦ', shift: true }
+  ];
+  var HOME_CODES = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'];
+  var MARK_RE = /[ัิ-ฺ็-๎]/;
+  function dotted(c) { return MARK_RE.test(c) ? '◌' + c : c; }
+
   // ---------- ตั้งค่า ----------
   var store = {
     get: function (k, d) { try { var v = localStorage.getItem('tg_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem('tg_' + k, JSON.stringify(v)); } catch (e) {} }
   };
-  var cfg = { lang: store.get('lang', 'th'), mode: store.get('mode', 'char'), level: store.get('level', 'easy') };
-  var soundOn = store.get('sound', true);
+  var cfg = { lang: store.get('lang', 'th'), play: store.get('play', 'stage'), mode: store.get('mode', 'char'), level: store.get('level', 'easy') };
+  var soundOn = store.get('sound', true), kbOn = store.get('kb', true);
 
   var $ = function (id) { return document.getElementById(id); };
   var cv = $('cv'), ctx = cv.getContext('2d'), input = $('typed');
 
-  function bestKey() { return 'best_' + cfg.lang + '_' + cfg.mode + '_' + cfg.level; }
+  // ---------- สร้างคีย์บอร์ดเสมือน ----------
+  var keyEls = {}, charMap = {};
+  function buildKeyboard() {
+    var kb = $('kb'); kb.innerHTML = ''; keyEls = {}; charMap = {};
+    var th = cfg.lang === 'th';
+    KB_ROWS.forEach(function (r) {
+      var row = document.createElement('div'); row.className = 'kr';
+      if (r.off) { var sp = document.createElement('div'); sp.style.width = 'calc(var(--k) * ' + r.off + ')'; row.appendChild(sp); }
+      if (r.shift) row.appendChild(wideKey('ShiftLeft', 'Shift', 2.2));
+      r.codes.forEach(function (code, i) {
+        var el = document.createElement('div'), main = th ? r.th[i] : r.en[i], sh = th ? r.ths[i] : '';
+        el.className = 'k' + (HOME_CODES.indexOf(code) >= 0 ? ' home' : '') + (code === 'KeyF' || code === 'KeyJ' ? ' bump' : '');
+        el.style.setProperty('--fc', FINGER_COLOR[r.fin[i]]);
+        el.textContent = th ? dotted(main) : main.toUpperCase();
+        if (sh) { var s = document.createElement('small'); s.textContent = dotted(sh); el.appendChild(s); }
+        el.dataset.fin = r.fin[i];
+        row.appendChild(el); keyEls[code] = el;
+        charMap[main] = { code: code, shift: false, fin: r.fin[i], label: main };
+        if (sh && !charMap[sh]) charMap[sh] = { code: code, shift: true, fin: r.fin[i], label: sh };
+      });
+      if (r.shift) row.appendChild(wideKey('ShiftRight', 'Shift', 2.6));
+      kb.appendChild(row);
+    });
+    var srow = document.createElement('div'); srow.className = 'kr';
+    srow.appendChild(wideKey('Space', 'Spacebar', 6.5)); kb.appendChild(srow);
+    charMap[' '] = { code: 'Space', shift: false, fin: -1, label: 'Spacebar' };
+    nextKey = null;
+  }
+  function wideKey(code, label, units) {
+    var el = document.createElement('div'); el.className = 'k wide'; el.textContent = label;
+    el.style.width = 'calc(var(--k) * ' + units + ' + ' + (units - 1) * 3 + 'px)';
+    el.style.setProperty('--fc', code === 'Space' ? '#a9a6d6' : (code === 'ShiftLeft' ? FINGER_COLOR[0] : FINGER_COLOR[7]));
+    keyEls[code] = el; return el;
+  }
+  var nextKey = null;
+  function showNextKey(ch) {
+    var id = ch == null ? '' : ch;
+    if (id === nextKey) return; nextKey = id;
+    Object.keys(keyEls).forEach(function (c) { keyEls[c].classList.remove('next'); });
+    var hint = $('fingerHint');
+    if (!ch) { hint.innerHTML = ''; return; }
+    var m = charMap[ch];
+    if (!m) { hint.innerHTML = ''; return; }
+    keyEls[m.code].classList.add('next');
+    var lbl = cfg.lang === 'th' ? dotted(m.label) : m.label.toUpperCase();
+    var txt = 'กด <b>' + esc(lbl) + '</b> ด้วย<b>' + (m.fin < 0 ? 'นิ้วโป้ง' : FINGER_NAME[m.fin]) + '</b>';
+    if (m.shift) {
+      var sk = m.fin <= 3 ? 'ShiftRight' : 'ShiftLeft';
+      keyEls[sk].classList.add('next');
+      txt += ' + กด <b>Shift</b> ค้างด้วย<b>' + (m.fin <= 3 ? FINGER_NAME[7] : FINGER_NAME[0]) + '</b>';
+    }
+    hint.innerHTML = txt;
+  }
+  function glowHome(on) {
+    HOME_CODES.forEach(function (c) { if (keyEls[c]) keyEls[c].classList.toggle('glow', on); });
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  document.addEventListener('keydown', function (e) {
+    var el = keyEls[e.code]; if (el) { el.classList.add('press'); setTimeout(function () { el.classList.remove('press'); }, 120); }
+  }, true);
+  function setKbVisible() { $('kbWrap').classList.toggle('hide', !kbOn); setTimeout(resize, 0); }
+  $('kbBtn').onclick = function () { kbOn = !kbOn; store.set('kb', kbOn); setKbVisible(); if (state === 'play') input.focus(); };
 
+  // ---------- เมนู ----------
+  function bestKey() { return cfg.play === 'stage' ? 'stage1_' + cfg.lang + '_' + cfg.level : 'best_' + cfg.lang + '_' + cfg.mode + '_' + cfg.level; }
   function refreshMenu() {
     document.querySelectorAll('.seg').forEach(function (seg) {
       var key = seg.getAttribute('data-key');
       seg.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === cfg[key]); });
     });
-    $('levelHint').textContent = LEVELS[cfg.level].hint;
+    var stage = cfg.play === 'stage', st = STAGES[0];
+    $('stageRow').style.display = stage ? '' : 'none';
+    $('modeRow').style.display = stage ? 'none' : '';
+    var cleared = store.get('stage1clear_' + cfg.lang, false);
+    $('stageBox').innerHTML = '<b>ด่าน 1 · ' + st.name + '</b>' + (cleared ? ' ✅' : '') +
+      '<br>ฝึกวางนิ้วแถวเหย้า ' + (cfg.lang === 'th' ? '(ฟ ห ก ด · ◌่ า ส ว)' : '(A S D F · J K L ;)') +
+      '<br>วิ่งถึง ' + st.bossAt + ' ม. เจอหัวหน้า 🔒 <b>' + st.bossName + '</b> ใช้พลังกดตัวอักษรให้ตกเร็ว x2' +
+      '<br><span class="small">ด่านต่อไปกำลังตามมา…</span>';
+    $('levelHint').textContent = stage ? (cfg.level === 'easy' ? 'ตัวอักษรตกช้า หัวหน้ามีพลังชีวิต 15' : 'ตัวอักษรตกเร็วขึ้น หัวหน้ามีพลังชีวิต 20') : LEVELS[cfg.level].hint;
     var best = store.get(bestKey(), 0);
-    $('bestLine').textContent = best ? ('สถิติสูงสุดของโหมดนี้: ' + best + ' เมตร') : '';
+    $('bestLine').textContent = stage ? (best ? 'ชนะหัวหน้าเร็วที่สุด: ' + fmtTime(best) : '') : (best ? ('สถิติสูงสุดของโหมดนี้: ' + best + ' เมตร') : '');
     $('kbHint').textContent = cfg.lang === 'th' ? 'อย่าลืมเปลี่ยนแป้นพิมพ์เป็นภาษาไทย (ปุ่ม ~ หรือ Alt+Shift)' : 'Switch your keyboard to English';
+    buildKeyboard();
   }
   document.querySelectorAll('.seg').forEach(function (seg) {
     seg.addEventListener('click', function (e) {
@@ -173,25 +330,29 @@
       cfg[key] = b.getAttribute('data-v'); store.set(key, cfg[key]); refreshMenu();
     });
   });
+  function fmtTime(sec) { sec = Math.floor(sec); return Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); }
 
   // ---------- เสียง ----------
   var actx = null;
-  function beep(freq, dur, type, vol, slide) {
+  function beep(freq, dur, type, vol, slide, delay) {
     if (!soundOn) return;
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      var o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+      var o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + (delay || 0);
       o.type = type || 'square'; o.frequency.setValueAtTime(freq, t);
       if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
-      g.gain.setValueAtTime(vol || 0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur);
+      g.gain.setValueAtTime(0.0001, actx.currentTime); g.gain.setValueAtTime(vol || 0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(actx.destination); o.start(actx.currentTime); o.stop(t + dur);
     } catch (e) {}
   }
   var sfx = {
     hit: function (c) { beep(520 + Math.min(c, 12) * 40, 0.09, 'square', 0.05); },
     miss: function () { beep(220, 0.35, 'sawtooth', 0.07, 70); },
     typo: function () { beep(140, 0.08, 'square', 0.04); },
-    over: function () { beep(400, 0.9, 'triangle', 0.09, 60); }
+    over: function () { beep(400, 0.9, 'triangle', 0.09, 60); },
+    boss: function () { beep(110, 0.5, 'sawtooth', 0.08, 220); beep(90, 0.6, 'sawtooth', 0.08, 180, 0.5); },
+    bossHit: function () { beep(300, 0.12, 'triangle', 0.08, 600); },
+    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { beep(f, 0.25, 'square', 0.06, 0, i * 0.15); }); }
   };
   function setSoundBtn() { $('soundBtn').textContent = soundOn ? '🔊' : '🔇'; }
   $('soundBtn').onclick = function () { soundOn = !soundOn; store.set('sound', soundOn); setSoundBtn(); input.focus(); };
@@ -200,6 +361,9 @@
   // ---------- ขนาดจอ ----------
   var W = 0, H = 0, DPR = 1;
   function resize() {
+    var aw = $('app').clientWidth;
+    var k = Math.max(20, Math.min(38, (aw - 16) / 15.4 - 3, window.innerHeight / 20));
+    document.documentElement.style.setProperty('--k', k.toFixed(1) + 'px');
     var r = cv.getBoundingClientRect();
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     W = Math.max(1, r.width); H = Math.max(1, r.height);
@@ -207,25 +371,30 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
   window.addEventListener('resize', resize);
-  function groundY() { return H - Math.max(56, H * 0.2); }
+  function groundY() { return H - Math.max(46, H * 0.16); }
 
   // ---------- สถานะเกม ----------
   var BASE_SPEED = 4, MIN_SPEED = 1.6, MAX_SPEED = 13; // เมตร/วินาที
-  var S = null, state = 'menu', lastT = 0;
+  var S = null, state = 'menu', lastT = 0, toastT = null;
 
   function normalize(s) {
     // สระอำพิมพ์แยก (ํ + า) ให้เป็น ำ · ภาษาอังกฤษไม่สนตัวพิมพ์ใหญ่/เล็ก
     return s.replace(/ํา/g, 'ำ').normalize('NFC').toLowerCase();
   }
 
-  function newGame() {
-    S = { t: 0, dist: 0, speed: BASE_SPEED, misses: 0, words: [], spawnIn: 0.6, hits: 0, combo: 0, maxCombo: 0,
-          keys: 0, typos: 0, ghostGap: 0.42, ghostX: 0, runPhase: 0, scroll: 0, fx: [], caughtT: 0, lastPick: [] };
+  function newGame(fromBoss) {
+    var stage = cfg.play === 'stage';
+    S = { mode: stage ? 'stage' : 'endless', st: STAGES[0], phase: 'run', t: 0, dist: 0, speed: BASE_SPEED, misses: 0, words: [],
+          spawnIn: 0.8, hits: 0, combo: 0, maxCombo: 0, keys: 0, typos: 0, ghostGap: 0.42, runPhase: 0, scroll: 0, fx: [],
+          caughtT: 0, lastPick: [], seqIdx: 0, power: 1, boss: null, phaseT: 0, reachedBoss: false };
+    if (stage && fromBoss) { S.dist = S.st.bossAt; S.reachedBoss = true; startBossIntro(); }
     input.value = ''; input.className = '';
+    $('stageTag').textContent = stage ? 'ด่าน 1' : '';
     updateHud();
   }
 
-  function pool() {
+  // ---- โหมดวิ่งไม่จำกัด ----
+  function endlessPool() {
     var th = cfg.lang === 'th';
     if (cfg.mode === 'char') {
       if (cfg.level === 'easy') return S.t < 45 ? (th ? TH_CHAR_EASY : EN_CHAR_EASY) : (th ? TH_CHAR_ALL : EN_CHAR_ALL);
@@ -235,24 +404,69 @@
     if (cfg.level === 'easy') return S.t < 60 ? easy : easy.concat(hard.slice(0, Math.floor(hard.length / 2)));
     return S.t < 25 ? easy : (S.t < 70 ? easy.concat(hard) : hard);
   }
+  function pickFrom(p) {
+    var text, tries = 0;
+    do { text = p[Math.floor(Math.random() * p.length)]; tries++; }
+    while (tries < 30 && (S.lastPick.indexOf(text) >= 0 || clashes(text)));
+    return text;
+  }
+  function clashes(text) {
+    text = normalize(text);
+    return S.words.some(function (w) { return w.text.indexOf(text) === 0 || text.indexOf(w.text) === 0; });
+  }
+
+  // ---- โหมดด่าน ----
+  function randString(chars, n) {
+    var out = '', i, c, tries;
+    for (i = 0; i < n; i++) {
+      tries = 0;
+      do { c = chars.charAt(Math.floor(Math.random() * chars.length)); tries++; }
+      // วรรณยุกต์ต้องตามหลังพยัญชนะ (ถ้าเป็นชุดหลายตัว)
+      while (tries < 40 && n > 1 && MARK_RE.test(c) && !(i > 0 && /[ก-ฮ]/.test(out.charAt(i - 1))));
+      out += c;
+    }
+    return out;
+  }
+  function stagePart() {
+    var st = S.st;
+    if (S.phase === 'boss') return st.boss;
+    for (var i = 0; i < st.parts.length; i++) if (S.dist < st.parts[i].until) return st.parts[i];
+    return st.parts[st.parts.length - 1];
+  }
+  function stageText() {
+    var part = stagePart(), lang = cfg.lang;
+    if (part.kind === 'seq') { var list = part[lang]; return list[S.seqIdx++ % list.length]; }
+    var t, tries = 0;
+    do { t = randString(part[lang], part.n[0] + Math.floor(Math.random() * (part.n[1] - part.n[0] + 1))); tries++; }
+    while (tries < 20 && (clashes(t) || S.lastPick.indexOf(t) >= 0));
+    return t;
+  }
 
   function spawn() {
-    var L = LEVELS[cfg.level], p = pool(), text, tries = 0;
-    do { text = p[Math.floor(Math.random() * p.length)]; tries++; }
-    while (tries < 30 && (S.lastPick.indexOf(text) >= 0 ||
-           S.words.some(function (w) { return w.text === text || w.text.indexOf(text) === 0 || text.indexOf(w.text) === 0; })));
+    var text, fontSize, v;
+    if (S.mode === 'stage') {
+      var st = S.st;
+      text = stageText();
+      fontSize = text.length > 1 ? 30 : 36;
+      v = st.fall[cfg.level] * (1 + st.ramp * Math.min(S.dist, st.bossAt) / st.bossAt) / (1 + 0.12 * (text.length - 1));
+    } else {
+      var L = LEVELS[cfg.level];
+      text = pickFrom(endlessPool());
+      fontSize = cfg.mode === 'char' ? 34 : 26;
+      v = Math.min(L.fall[2], L.fall[0] + L.fall[1] * S.t) * (cfg.mode === 'word' ? 0.8 : 1);
+    }
     S.lastPick.push(text); if (S.lastPick.length > 6) S.lastPick.shift();
-    var fontSize = cfg.mode === 'char' ? 34 : 26;
+    var show = MARK_RE.test(text.charAt(0)) ? '◌' + text : text;
     ctx.font = '600 ' + fontSize + 'px Kanit, sans-serif';
-    var tw = ctx.measureText(text).width + 24;
+    var tw = ctx.measureText(show).width + 24;
     // หาตำแหน่งแนวนอนที่ไม่ทับคำที่อยู่ด้านบน
     var x, ok, n = 0;
     do {
       x = 10 + Math.random() * Math.max(1, W - tw - 20); n++;
-      ok = S.words.every(function (w) { return w.y > 90 || x + tw < w.x - 8 || x > w.x + w.w + 8; });
+      ok = S.words.every(function (w) { return w.y > 100 || x + tw < w.x - 8 || x > w.x + w.w + 8; });
     } while (!ok && n < 20);
-    var v = Math.min(L.fall[2], L.fall[0] + L.fall[1] * S.t) * (cfg.mode === 'word' ? 0.8 : 1);
-    S.words.push({ text: normalize(text), show: text, x: x, y: -10, w: tw, fs: fontSize, v: v * (0.9 + Math.random() * 0.2) });
+    S.words.push({ text: normalize(text), show: show, dot: show !== text, x: x, y: -10, w: tw, fs: fontSize,
+                   v: v * (0.9 + Math.random() * 0.2) });
   }
 
   // ---------- การพิมพ์ ----------
@@ -261,40 +475,65 @@
     S.words.forEach(function (w) { w.pre = val && w.text.indexOf(val) === 0 ? val.length : 0; });
     return val;
   }
+  function targetWord(val) {
+    var list = S.words.filter(function (w) { return val ? w.pre > 0 : true; });
+    list.sort(function (a, b) { return b.y - a.y; });
+    return list[0];
+  }
+  function updateNextKey() {
+    if (!S || state !== 'play') { showNextKey(null); return; }
+    var val = normalize(input.value), w = targetWord(val);
+    showNextKey(w ? w.text.charAt(val ? w.pre : 0) : null);
+  }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('on'); }, 2200);
+  }
 
   input.addEventListener('input', function () {
     if (state !== 'play') { input.value = ''; return; }
     var val = matchState();
-    if (!val) { input.className = ''; return; }
+    if (!val) { input.className = ''; updateNextKey(); return; }
+    var last = val.charAt(val.length - 1);
+    // แป้นพิมพ์ผิดภาษา
+    if (cfg.lang === 'th' && /[a-z]/.test(last)) {
+      input.value = input.value.slice(0, -1); matchState(); updateNextKey();
+      toast('แป้นพิมพ์ยังเป็นภาษาอังกฤษ — กดปุ่ม ~ หรือ Alt+Shift เพื่อเปลี่ยนเป็นภาษาไทย'); return;
+    }
+    if (cfg.lang === 'en' && /[฀-๿]/.test(last)) {
+      input.value = input.value.slice(0, -1); matchState(); updateNextKey();
+      toast('แป้นพิมพ์ยังเป็นภาษาไทย — กดปุ่ม ~ หรือ Alt+Shift เพื่อเปลี่ยนเป็นภาษาอังกฤษ'); return;
+    }
     S.keys++;
     var exact = S.words.filter(function (w) { return w.text === val; }).sort(function (a, b) { return b.y - a.y; })[0];
     if (exact) { hit(exact); return; }
-    var anyPrefix = S.words.some(function (w) { return w.pre > 0; });
-    if (anyPrefix) { input.className = 'ok'; return; }
-    // พิมพ์ผิด
+    if (S.words.some(function (w) { return w.pre > 0; })) { input.className = 'ok'; updateNextKey(); return; }
+    // พิมพ์ผิด: ลบตัวที่ผิดออก (ยกเว้นคำไทยที่ลงท้ายด้วยสระ/วรรณยุกต์ ซึ่งอาจพิมพ์สลับลำดับได้)
     S.typos++; sfx.typo();
     input.className = ''; void input.offsetWidth; input.className = 'bad';
-    if (cfg.mode === 'char') { input.value = ''; matchState(); }
-    else if (!/[ัิ-ฺ็-๎]$/.test(val)) {
-      // คำ: ลบตัวสุดท้ายที่ผิดออกให้เลย (ยกเว้นสระ/วรรณยุกต์ไทยที่อาจพิมพ์ต่อได้)
-      input.value = input.value.slice(0, -1); matchState();
-    }
+    if (!(S.mode === 'endless' && cfg.mode === 'word' && cfg.lang === 'th' && MARK_RE.test(last))) input.value = input.value.slice(0, -1);
+    matchState(); updateNextKey();
   });
   input.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { togglePause(); e.preventDefault(); }
     else if (e.key === 'Enter' || e.key === ' ') {
-      if (state === 'play') { input.value = ''; input.className = ''; matchState(); e.preventDefault(); }
+      if (state === 'play') { input.value = ''; input.className = ''; matchState(); updateNextKey(); e.preventDefault(); }
     }
   });
 
   function hit(w) {
     S.words.splice(S.words.indexOf(w), 1);
     S.hits++; S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo);
-    var boost = 0.7 + Math.min(S.combo, 10) * 0.06 + (cfg.mode === 'word' ? 0.25 : 0);
+    var boost = 0.7 + Math.min(S.combo, 10) * 0.06 + (w.text.length > 2 ? 0.25 : 0);
     S.speed = Math.min(MAX_SPEED, S.speed + boost);
     S.fx.push({ kind: 'pop', x: w.x + w.w / 2, y: w.y, t: 0, text: S.combo >= 3 ? ('คอมโบ x' + S.combo) : '+เร็ว' });
+    if (S.boss && S.phase === 'boss') {
+      S.fx.push({ kind: 'shot', x0: w.x + w.w / 2, y0: w.y - 20, t: 0 });
+      S.boss.hp = Math.max(0, S.boss.hp - 1); S.boss.hurt = 0.35; sfx.bossHit();
+      if (S.boss.hp <= 0) bossDefeated();
+    }
     input.value = ''; input.className = ''; matchState();
-    sfx.hit(S.combo); updateHud();
+    sfx.hit(S.combo); updateHud(); updateNextKey();
   }
 
   function miss(w) {
@@ -302,12 +541,28 @@
     S.misses++; S.combo = 0;
     S.speed = Math.max(MIN_SPEED, S.speed * 0.55);
     S.fx.push({ kind: 'splat', x: w.x + w.w / 2, y: groundY(), t: 0, text: w.show });
-    sfx.miss(); matchState(); updateHud();
-    if (S.misses >= 3) { state = 'caught'; S.caughtT = 0; input.blur(); }
+    sfx.miss(); matchState(); updateHud(); updateNextKey();
+    if (S.misses >= 3) { state = 'caught'; S.caughtT = 0; input.blur(); showNextKey(null); }
+  }
+
+  // ---------- หัวหน้าด่าน ----------
+  function startBossIntro() {
+    S.phase = 'bossIntro'; S.phaseT = 0; S.reachedBoss = true;
+    var hp = S.st.boss.hp[cfg.level];
+    S.boss = { hp: hp, max: hp, x: W + 160, y: 0, hurt: 0, down: 0 };
+    sfx.boss();
+  }
+  function bossDefeated() {
+    S.phase = 'bossDown'; S.phaseT = 0;
+    S.words.forEach(function (w) { S.fx.push({ kind: 'pop', x: w.x + w.w / 2, y: w.y, t: 0, text: '' }); });
+    S.words = [];
+    for (var i = 0; i < 26; i++) S.fx.push({ kind: 'spark', x: S.boss.x, y: S.boss.y, vx: (Math.random() - 0.5) * 420, vy: (Math.random() - 0.8) * 380, t: 0 });
+    sfx.win();
   }
 
   function updateHud() {
-    $('dist').textContent = Math.floor(S.dist);
+    if (S.mode === 'stage' && S.phase === 'run') { $('distLbl').textContent = 'ถึงหัวหน้า'; $('dist').textContent = Math.floor(S.dist) + '/' + S.st.bossAt; }
+    else { $('distLbl').textContent = 'ระยะทาง'; $('dist').textContent = Math.floor(S.dist); }
     $('spd').textContent = Math.round(S.speed * 3.6);
     $('speedfill').style.width = Math.round((S.speed - MIN_SPEED) / (MAX_SPEED - MIN_SPEED) * 100) + '%';
     $('combo').textContent = S.combo;
@@ -317,30 +572,60 @@
 
   // ---------- วนรอบเกม ----------
   function step(dt) {
-    var L = LEVELS[cfg.level];
-    S.t += dt;
+    S.t += dt; S.phaseT += dt;
     // ความเร็วค่อย ๆ กลับเข้าหาความเร็วพื้นฐาน ต้องพิมพ์ต่อเนื่องถึงจะเร็วอยู่ได้
     S.speed += (BASE_SPEED - S.speed) * Math.min(1, dt * 0.06);
+    var before = S.dist;
     S.dist += S.speed * dt;
     S.scroll += S.speed * dt * 38;
     S.runPhase += S.speed * dt * 2.2;
-    S.spawnIn -= dt;
-    var maxOn = L.maxOn;
-    if (S.spawnIn <= 0) {
-      if (S.words.length < maxOn) spawn();
-      S.spawnIn = Math.max(L.spawn[2], L.spawn[0] - L.spawn[1] * S.t) * (cfg.mode === 'word' ? 1.25 : 1);
+
+    var spawning = true, maxOn, interval;
+    if (S.mode === 'stage') {
+      var st = S.st, sp = st.spawn[cfg.level];
+      maxOn = st.maxOn[cfg.level];
+      if (S.phase === 'run') {
+        interval = stagePart().kind === 'seq' ? sp[0] : sp[1];
+        if (S.dist >= st.bossAt) startBossIntro();
+      } else if (S.phase === 'bossIntro') {
+        spawning = false;
+        if (S.phaseT > 2.8) { S.phase = 'boss'; S.phaseT = 0; S.spawnIn = 0.3; }
+      } else if (S.phase === 'boss') {
+        interval = sp[2];
+      } else if (S.phase === 'bossDown') {
+        spawning = false;
+        if (S.phaseT > 2.2) { stageClear(); return; }
+      }
+      S.power += ((S.phase === 'boss' ? st.boss.power : 1) - S.power) * Math.min(1, dt * 3);
+    } else {
+      var L = LEVELS[cfg.level];
+      maxOn = L.maxOn;
+      interval = Math.max(L.spawn[2], L.spawn[0] - L.spawn[1] * S.t) * (cfg.mode === 'word' ? 1.25 : 1);
+    }
+    if (spawning) {
+      S.spawnIn -= dt;
+      if (S.spawnIn <= 0) { if (S.words.length < maxOn) spawn(); S.spawnIn = interval; }
     }
     var gy = groundY(), fallH = gy + 10;
     for (var i = S.words.length - 1; i >= 0; i--) {
       var w = S.words[i];
-      w.y += w.v * fallH * dt;
+      w.y += w.v * S.power * fallH * dt;
       if (w.y >= gy - 4) miss(w);
+    }
+    if (state !== 'play') return;
+    if (S.boss) {
+      var b = S.boss;
+      b.hurt = Math.max(0, b.hurt - dt);
+      if (S.phase === 'bossDown') b.down += dt;
+      else b.x += (W * 0.78 - b.x) * Math.min(1, dt * 1.8);
+      b.y = Math.max(70, H * 0.24) + Math.sin(S.t * 1.7) * 8 + b.down * b.down * 260;
     }
     // ระยะห่างผีกุญแจ: ขึ้นกับจำนวนครั้งที่พลาด และความเร็ว
     var target = [0.40, 0.27, 0.14, 0.0][Math.min(S.misses, 3)] + (S.speed - BASE_SPEED) * 0.006;
     target = Math.max(S.misses >= 3 ? 0 : 0.08, Math.min(0.5, target));
     S.ghostGap += (target - S.ghostGap) * Math.min(1, dt * 2.5);
-    if (Math.floor(S.dist) !== Math.floor(S.dist - S.speed * dt)) updateHud();
+    if (Math.floor(S.dist) !== Math.floor(before)) updateHud();
+    updateNextKey();
   }
 
   // ---------- วาดฉาก ----------
@@ -358,8 +643,8 @@
     }
     ctx.globalAlpha = 1;
     // พระจันทร์
-    ctx.fillStyle = '#fff6c8'; ctx.beginPath(); ctx.arc(W * 0.85, gy * 0.2, 26, 0, 7); ctx.fill();
-    ctx.fillStyle = '#2b2360'; ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(W * 0.85 + 8, gy * 0.2 - 4, 6, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    if (!(S && S.boss)) { ctx.fillStyle = '#fff6c8'; ctx.beginPath(); ctx.arc(W * 0.85, gy * 0.2, 26, 0, 7); ctx.fill();
+    ctx.fillStyle = '#2b2360'; ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(W * 0.85 + 8, gy * 0.2 - 4, 6, 0, 7); ctx.fill(); ctx.globalAlpha = 1;  }
     var scroll = S ? S.scroll : now * 0.05;
     // เนินไกล
     ctx.fillStyle = '#1c1a45';
@@ -508,36 +793,129 @@
       ctx.restore();
     }
   }
+  // ---------- แม่กุญแจผี (หัวหน้าด่าน 1) ----------
+  function drawPadlock(b, now) {
+    var s = Math.max(0.65, Math.min(1.15, H / 480));
+    ctx.save(); ctx.translate(b.x, b.y); ctx.scale(s, s);
+    if (b.down) { ctx.rotate(b.down * 2.2); ctx.globalAlpha = Math.max(0, 1 - b.down / 2); }
+    if (b.hurt) ctx.translate(Math.sin(now / 20) * 5 * b.hurt / 0.35, 0);
+    // หางควันผี
+    ctx.fillStyle = 'rgba(170,120,255,.35)';
+    ctx.beginPath(); ctx.moveTo(-50, 30);
+    for (var i = 0; i <= 10; i++) ctx.lineTo(-50 + i * 10, 62 + Math.sin(now / 140 + i) * 10 + (i % 2) * 12);
+    ctx.lineTo(50, 30); ctx.fill();
+    // ห่วงคล้อง
+    ctx.lineWidth = 15; ctx.strokeStyle = '#b9bdd0'; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.moveTo(-32, -28); ctx.lineTo(-32, -50); ctx.arc(0, -50, 32, Math.PI, 0); ctx.lineTo(32, -28); ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = '#8a8ea6';
+    ctx.beginPath(); ctx.arc(0, -50, 38, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+    // ตัวแม่กุญแจ
+    var g = ctx.createLinearGradient(-55, 0, 55, 0);
+    g.addColorStop(0, '#ffe58a'); g.addColorStop(0.5, '#e2a81a'); g.addColorStop(1, '#8a5a04');
+    ctx.shadowColor = S && S.phase === 'boss' ? 'rgba(190,110,255,.9)' : 'rgba(255,200,60,.6)'; ctx.shadowBlur = 26;
+    ctx.fillStyle = g; roundRect(-56, -32, 112, 92, 18); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.lineWidth = 3; ctx.strokeStyle = '#6e4503'; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; roundRect(-48, -26, 18, 78, 9); ctx.fill();
+    // หน้าโกรธ ๆ ตลก ๆ
+    ctx.strokeStyle = '#3b1f02'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-36, -18); ctx.lineTo(-10, -8); ctx.moveTo(36, -18); ctx.lineTo(10, -8); ctx.stroke();
+    var glow = 0.6 + 0.4 * Math.sin(now / 120);
+    [-22, 22].forEach(function (ex, j) {
+      ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.ellipse(ex, 4, 12, j ? 9 : 12, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,40,60,' + glow + ')'; ctx.beginPath(); ctx.arc(ex + (j ? -3 : 3), 5, 5.5, 0, 7); ctx.fill();
+      ctx.fillStyle = '#200'; ctx.beginPath(); ctx.arc(ex + (j ? -3 : 3), 5, 2.4, 0, 7); ctx.fill();
+    });
+    // รูกุญแจ = จมูก
+    ctx.fillStyle = '#2a1500'; ctx.beginPath(); ctx.arc(0, 14, 6, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-4, 16); ctx.lineTo(4, 16); ctx.lineTo(6, 30); ctx.lineTo(-6, 30); ctx.closePath(); ctx.fill();
+    // ปากฟันเลื่อย
+    var open = 4 + Math.abs(Math.sin(now / 160)) * 6;
+    ctx.fillStyle = '#3b0a12'; ctx.beginPath(); ctx.ellipse(0, 42, 30, open + 4, 0, 0, Math.PI); ctx.lineTo(-30, 42); ctx.fill();
+    ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.moveTo(-28, 42);
+    for (var t = 0; t < 7; t++) { ctx.lineTo(-28 + t * 8 + 4, 42 + 6); ctx.lineTo(-28 + (t + 1) * 8, 42); }
+    ctx.closePath(); ctx.fill();
+    if (b.hurt) { ctx.fillStyle = 'rgba(255,40,40,' + (b.hurt * 1.4) + ')'; roundRect(-56, -32, 112, 92, 18); ctx.fill(); }
+    ctx.restore();
+  }
+
+  function drawBossUi(now) {
+    var b = S.boss;
+    // พลังกดตัวอักษร: เส้นพลังจากหัวหน้าไปที่ตัวอักษร
+    if (S.phase === 'boss') {
+      S.words.forEach(function (w, i) {
+        ctx.strokeStyle = 'rgba(190,110,255,' + (0.25 + 0.2 * Math.sin(now / 90 + i)) + ')'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(b.x, b.y + 30);
+        var mx = (b.x + w.x + w.w / 2) / 2 + Math.sin(now / 70 + i) * 12;
+        ctx.quadraticCurveTo(mx, (b.y + w.y) / 2, w.x + w.w / 2, w.y - w.fs - 16);
+        ctx.stroke();
+      });
+    }
+    // หลอดพลังชีวิต
+    var bw = Math.min(320, W * 0.6), bx = (W - bw) / 2, by = 10;
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; roundRect(bx - 6, by - 4, bw + 12, 44, 10); ctx.fill();
+    ctx.font = '600 15px Kanit, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff';
+    ctx.fillText('🔒 ' + S.st.bossName + '  ' + b.hp + '/' + b.max, W / 2, by);
+    ctx.fillStyle = '#3a2f5a'; roundRect(bx, by + 22, bw, 12, 6); ctx.fill();
+    ctx.fillStyle = b.hurt ? '#fff' : '#c86bff'; roundRect(bx, by + 22, Math.max(0.001, bw * b.hp / b.max), 12, 6); ctx.fill();
+    if (S.phase === 'boss') {
+      ctx.fillStyle = 'rgba(210,150,255,' + (0.7 + 0.3 * Math.sin(now / 150)) + ')';
+      ctx.font = '600 14px Kanit, sans-serif'; ctx.fillText('พลังกดตัวอักษร: ตกเร็ว x' + S.st.boss.power, W / 2, by + 42);
+    }
+    ctx.textAlign = 'left';
+    // ข้อความตอนหัวหน้าปรากฏตัว
+    if (S.phase === 'bossIntro') {
+      var a = Math.min(1, S.phaseT * 2) * Math.min(1, (2.8 - S.phaseT) * 2);
+      ctx.globalAlpha = Math.max(0, a);
+      ctx.fillStyle = 'rgba(40,0,60,.55)'; ctx.fillRect(0, H * 0.36, W, 96);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '600 30px Kanit, sans-serif'; ctx.fillStyle = '#ff5d6c';
+      ctx.fillText('⚠️ หัวหน้าด่านมาแล้ว! ' + S.st.bossName, W / 2, H * 0.36 + 32);
+      ctx.font = '600 18px Kanit, sans-serif'; ctx.fillStyle = '#e8d4ff';
+      ctx.fillText('ใช้พลังกดตัวอักษรให้ตกเร็ว x' + S.st.boss.power + ' · พิมพ์ทันเพื่อโจมตี!', W / 2, H * 0.36 + 70);
+      ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+    }
+  }
 
   function drawWords() {
+    var boss = S.phase === 'boss';
     S.words.forEach(function (w) {
       var danger = w.y / groundY();
       ctx.font = '600 ' + w.fs + 'px Kanit, sans-serif';
       var h = w.fs + 16;
-      ctx.fillStyle = w.pre ? 'rgba(91,227,139,.25)' : (danger > 0.75 ? 'rgba(255,93,108,.28)' : 'rgba(27,31,69,.85)');
-      ctx.strokeStyle = w.pre ? '#5be38b' : (danger > 0.75 ? '#ff5d6c' : '#6a6fb8');
+      ctx.fillStyle = w.pre ? 'rgba(91,227,139,.25)' : (danger > 0.75 ? 'rgba(255,93,108,.28)' : (boss ? 'rgba(70,30,110,.9)' : 'rgba(27,31,69,.85)'));
+      ctx.strokeStyle = w.pre ? '#5be38b' : (danger > 0.75 ? '#ff5d6c' : (boss ? '#c86bff' : '#6a6fb8'));
       ctx.lineWidth = 2; roundRect(w.x, w.y - h, w.w, h, 10); ctx.fill(); ctx.stroke();
       ctx.textBaseline = 'middle';
       var tx = w.x + 12, ty = w.y - h / 2 + 1;
       if (w.pre) {
-        var done = w.show.slice(0, w.pre);
+        var done = w.show.slice(0, w.pre + (w.dot ? 1 : 0));
         ctx.fillStyle = '#5be38b'; ctx.fillText(done, tx, ty);
-        ctx.fillStyle = '#fff'; ctx.fillText(w.show.slice(w.pre), tx + ctx.measureText(done).width, ty);
+        ctx.fillStyle = '#fff'; ctx.fillText(w.show.slice(done.length), tx + ctx.measureText(done).width, ty);
       } else { ctx.fillStyle = '#fff'; ctx.fillText(w.show, tx, ty); }
     });
   }
 
-  function drawFx(dt) {
+  function drawFx(dt, runnerX) {
     for (var i = S.fx.length - 1; i >= 0; i--) {
       var f = S.fx[i]; f.t += dt;
-      if (f.t > 1) { S.fx.splice(i, 1); continue; }
-      ctx.globalAlpha = 1 - f.t;
+      var life = f.kind === 'shot' ? 0.35 : 1;
+      if (f.t > life) { S.fx.splice(i, 1); continue; }
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      if (f.kind === 'pop') {
+      if (f.kind === 'shot') {
+        if (!S.boss) continue;
+        var p = f.t / life, x = f.x0 + (S.boss.x - f.x0) * p, y = f.y0 + (S.boss.y - f.y0) * p - Math.sin(p * Math.PI) * 60;
+        ctx.font = '26px sans-serif'; ctx.fillText('⭐', x, y);
+      } else if (f.kind === 'spark') {
+        ctx.globalAlpha = 1 - f.t;
+        ctx.fillStyle = i % 2 ? '#ffcf4a' : '#c86bff';
+        ctx.beginPath(); ctx.arc(f.x + f.vx * f.t, f.y + f.vy * f.t + 300 * f.t * f.t, 5, 0, 7); ctx.fill();
+      } else if (f.kind === 'pop') {
+        ctx.globalAlpha = 1 - f.t;
         ctx.font = '600 22px Kanit, sans-serif'; ctx.fillStyle = '#ffcf4a';
-        ctx.fillText(f.text, f.x, f.y - 30 - f.t * 40);
+        if (f.text) ctx.fillText(f.text, f.x, f.y - 30 - f.t * 40);
         ctx.strokeStyle = '#5be38b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x, f.y - 20, 10 + f.t * 40, 0, 7); ctx.stroke();
       } else {
+        ctx.globalAlpha = 1 - f.t;
         ctx.font = '600 22px Kanit, sans-serif'; ctx.fillStyle = '#ff5d6c';
         ctx.fillText('พลาด! ' + f.text, f.x, f.y - 20 - f.t * 30);
       }
@@ -554,8 +932,16 @@
       var gx = runnerX - S.ghostGap * W - 40;
       drawKeys(gx, gy, now);
       drawRunner(runnerX, gy, S.runPhase, S.misses >= 2 || state === 'caught');
+      if (S.boss) drawPadlock(S.boss, now);
       drawWords();
-      drawFx(dt);
+      if (S.boss && S.phase !== 'bossDown') drawBossUi(now);
+      drawFx(dt, runnerX);
+      if (S.phase === 'bossDown') {
+        ctx.globalAlpha = Math.min(1, S.phaseT * 1.5);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 34px Kanit, sans-serif'; ctx.fillStyle = '#ffcf4a';
+        ctx.fillText('🎉 ชนะ' + S.st.bossName + 'แล้ว!', W / 2, H * 0.4);
+        ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+      }
       if (state === 'caught') {
         ctx.fillStyle = 'rgba(0,0,0,' + Math.min(0.6, S.caughtT * 0.6) + ')'; ctx.fillRect(0, 0, W, H);
       }
@@ -571,42 +957,102 @@
     else if (state === 'caught') {
       S.caughtT += dt; S.ghostGap += (0 - S.ghostGap) * Math.min(1, dt * 4); S.runPhase += dt * 3;
       if (S.caughtT > 1.3) gameOver();
-    } else if (state === 'menu' && !S) { /* ฉากหน้าเมนูวิ่งเฉย ๆ */ }
+    }
     render(now, state === 'pause' ? 0 : dt);
     requestAnimationFrame(loop);
   }
 
   // ---------- เปลี่ยนหน้า ----------
   function show(id, on) { $(id).classList.toggle('hide', !on); }
-  function start() {
-    newGame(); state = 'play';
-    show('menu', false); show('overOv', false); show('pauseOv', false);
+  function hideAll() { ['menu', 'overOv', 'pauseOv', 'introOv'].forEach(function (id) { show(id, false); }); }
+  function audioUnlock() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {} }
+
+  function start(fromBoss) {
+    audioUnlock();
+    if (cfg.play === 'stage' && !fromBoss) { showIntro(); return; }
+    begin(fromBoss);
+  }
+  function begin(fromBoss) {
+    glowHome(false);
+    newGame(fromBoss); state = 'play'; hideAll();
     input.placeholder = cfg.lang === 'th' ? 'พิมพ์ตรงนี้…' : 'type here…';
-    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {}
     setTimeout(function () { input.focus(); }, 30);
+  }
+  function showIntro() {
+    state = 'intro'; S = null; hideAll(); show('introOv', true);
+    var th = cfg.lang === 'th';
+    $('introTitle').textContent = '✋ ด่าน 1 · วางนิ้วให้ถูกก่อนวิ่ง';
+    var keys = th ? ['ฟ', 'ห', 'ก', 'ด', '◌่', 'า', 'ส', 'ว'] : ['A', 'S', 'D', 'F', 'J', 'K', 'L', ';'];
+    var order = [0, 4, 1, 5, 2, 6, 3, 7]; // ซ้าย/ขวา คู่กัน
+    var fin = [0, 1, 2, 3, 4, 5, 6, 7];
+    $('fingerList').innerHTML = order.map(function (i) {
+      return '<span><i style="background:' + FINGER_COLOR[fin[i]] + '"></i>' + FINGER_NAME[fin[i]] + ' → <b>' + esc(keys[i]) + '</b></span>';
+    }).join('');
+    $('bumpKeys').textContent = th ? 'ด กับ ◌่ (F กับ J)' : 'F กับ J';
+    $('introPlan').textContent = th
+      ? 'ช่วงแรกพิมพ์ "ฟหกด" "่าสว" สลับกันไปเรื่อย ๆ → ตัวสุ่มแถวเหย้า → ' + STAGES[0].bossAt + ' ม. เจอหัวหน้า'
+      : 'First type "asdf" "jkl;" over and over → random home-row keys → boss at ' + STAGES[0].bossAt + ' m';
+    if (!kbOn) { kbOn = true; store.set('kb', true); setKbVisible(); }
+    glowHome(true);
+    setTimeout(function () { $('introGo').focus(); }, 50);
   }
   function togglePause() {
     if (state === 'play') { state = 'pause'; show('pauseOv', true); }
     else if (state === 'pause') { state = 'play'; show('pauseOv', false); input.focus(); }
   }
-  function toMenu() { state = 'menu'; S = null; show('pauseOv', false); show('overOv', false); show('menu', true); refreshMenu(); }
-  function gameOver() {
-    state = 'over'; sfx.over();
-    var d = Math.floor(S.dist), best = store.get(bestKey(), 0), isNew = d > best;
-    if (isNew) store.set(bestKey(), d);
+  function toMenu() { state = 'menu'; S = null; hideAll(); show('menu', true); glowHome(false); showNextKey(null); $('stageTag').textContent = ''; refreshMenu(); }
+
+  function fillStats() {
+    var d = Math.floor(S.dist);
     $('oDist').textContent = d + ' เมตร';
-    $('oHits').textContent = S.hits + (cfg.mode === 'char' ? ' ตัว' : ' คำ');
+    $('oHits').textContent = S.hits + ' ครั้ง';
     $('oCombo').textContent = S.maxCombo;
     $('oAcc').textContent = S.keys ? Math.round((S.keys - S.typos) / S.keys * 100) + '%' : '-';
-    var sec = Math.floor(S.t); $('oTime').textContent = Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2);
-    $('oBest').textContent = Math.max(d, best) + ' เมตร';
-    $('oNew').textContent = isNew && d > 0 ? '🎉 ทำลายสถิติ!' : '';
+    $('oTime').textContent = fmtTime(S.t);
+    return d;
+  }
+  function gameOver() {
+    state = 'over'; sfx.over(); showNextKey(null);
+    var d = fillStats();
+    $('overTitle').textContent = '🔑 ผีกุญแจจับได้แล้ว!';
+    if (S.mode === 'stage') {
+      $('oBestLbl').textContent = 'เป้าหมาย';
+      $('oBest').textContent = S.reachedBoss ? 'ชนะ' + S.st.bossName : 'วิ่งให้ถึง ' + S.st.bossAt + ' ม.';
+      $('oNew').textContent = S.reachedBoss ? 'หัวหน้าเหลือพลังชีวิต ' + S.boss.hp + '/' + S.boss.max : '';
+      $('againBtn').textContent = 'เริ่มด่าน 1 ใหม่';
+      $('bossAgainBtn').style.display = S.reachedBoss ? '' : 'none';
+    } else {
+      var best = store.get(bestKey(), 0), isNew = d > best;
+      if (isNew) store.set(bestKey(), d);
+      $('oBestLbl').textContent = 'สถิติสูงสุด';
+      $('oBest').textContent = Math.max(d, best) + ' เมตร';
+      $('oNew').textContent = isNew && d > 0 ? '🎉 ทำลายสถิติ!' : '';
+      $('againBtn').textContent = 'วิ่งอีกรอบ';
+      $('bossAgainBtn').style.display = 'none';
+    }
+    show('overOv', true);
+    setTimeout(function () { (S.reachedBoss ? $('bossAgainBtn') : $('againBtn')).focus(); }, 50);
+  }
+  function stageClear() {
+    state = 'over'; showNextKey(null);
+    fillStats();
+    var best = store.get(bestKey(), 0), isNew = !best || S.t < best;
+    if (isNew) store.set(bestKey(), Math.floor(S.t));
+    store.set('stage1clear_' + cfg.lang, true);
+    $('overTitle').textContent = '🏆 ผ่านด่าน 1 แล้ว!';
+    $('oBestLbl').textContent = 'เวลาที่ดีที่สุด';
+    $('oBest').textContent = fmtTime(isNew ? S.t : best);
+    $('oNew').textContent = (isNew ? '🎉 ทำเวลาดีที่สุด! ' : '') + 'ด่านต่อไปกำลังตามมา…';
+    $('againBtn').textContent = 'เล่นด่าน 1 อีกครั้ง';
+    $('bossAgainBtn').style.display = 'none';
     show('overOv', true);
     setTimeout(function () { $('againBtn').focus(); }, 50);
   }
 
-  $('startBtn').onclick = start;
-  $('againBtn').onclick = start;
+  $('startBtn').onclick = function () { start(false); };
+  $('introGo').onclick = function () { begin(false); };
+  $('againBtn').onclick = function () { start(false); };
+  $('bossAgainBtn').onclick = function () { start(true); };
   $('menuBtn').onclick = toMenu;
   $('resumeBtn').onclick = togglePause;
   $('quitBtn').onclick = toMenu;
@@ -616,15 +1062,16 @@
   document.addEventListener('keydown', function (e) {
     if (e.target === input) return;
     if (e.key === 'Escape' && (state === 'play' || state === 'pause')) togglePause();
-    else if (e.key === 'Enter' && state === 'menu' && !$('menu').classList.contains('hide')) start();
+    else if (e.key === 'Enter' && state === 'menu' && e.target.tagName !== 'BUTTON') start(false);
+    else if (e.key === 'Enter' && state === 'intro' && e.target.tagName !== 'BUTTON') begin(false);
   });
 
   // ทดสอบอัตโนมัติ
-  window.__tg = { get S() { return S; }, get state() { return state; }, cfg: cfg, start: start };
+  window.__tg = { get S() { return S; }, get state() { return state; }, cfg: cfg, start: start, begin: begin };
 
-  refreshMenu(); resize(); requestAnimationFrame(loop);
+  refreshMenu(); setKbVisible(); resize(); requestAnimationFrame(loop);
 })();
 </script>
 </body>
 </html>
-<!-- ===== END Index.html · tg-v1212b ===== -->
+<!-- ===== END Index.html · tg-v1212c ===== -->
